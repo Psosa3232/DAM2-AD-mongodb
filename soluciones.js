@@ -224,45 +224,84 @@ db.productos.insertMany([
 
 // 37. Elimina un producto concreto utilizando su código.
 
+db.productos.deleteOne({ codigo: "P999" })
 
 
 // 38. Elimina todos los productos de prueba cuyo stock sea cero.
 
+db.productos_prueba.deleteMany({ stock: 0 })
+
 // 39. Crea una colección temporal, inserta varios documentos
 // y vacíala sin eliminar la colección.
 
+db.temporal.insertMany([
+  { tempId: 1, nota: "Prueba A" },
+  { tempId: 2, nota: "Prueba B" },
+  { tempId: 3, nota: "Prueba C" }
+])
+
+db.temporal.deleteMany({})
+
+
 // 40. Elimina completamente la colección temporal.
+
+
+db.temporal.drop()
+
 
 // BLOQUE 6. ARRAYS Y DOCUMENTOS ANIDADOS
 // ============================================================
 
 // 41. Busca todos los productos que tengan la etiqueta `gaming`.
 
+db.productos.find({etiquetas: "gaming"})
+
 // 42. Encuentra productos que tengan simultáneamente
 // las etiquetas `gaming` y `oficina`.
 
+db.productos.find({ etiquetas: { $all: ['gaming', 'oficina'] } })
+
 // 43. Busca productos que tengan exactamente dos etiquetas.
+
+db.productos.find({ etiquetas: { $size: 2 }})
 
 // 44. Añade una etiqueta `destacado` a un producto.
 
+db.productos.updateOne({ codigo: 'P001' }, { $push: { etiquetas: 'destacado'} })
+
 // 45. Intenta añadir de nuevo `destacado`, evitando duplicados.
+
+db.productos.updateOne({ codigo: 'P001' }, { $addToSet: { etiquetas: 'destacado'} })
 
 // 46. Elimina la etiqueta `destacado`.
 
+db.productos.updateOne({ codigo: 'P001' }, { $pull: { etiquetas: 'destacado'} })
+
 // 47. Añade varias etiquetas en una única operación.
+
+db.productos_practica.updateOne({ codigo: "P101" },{ $addToSet: { etiquetas: { $each: ["ergonomico", "top-ventas"]}}})
 
 // 48. Añade al producto P001 dos valoraciones,
 // cada una con usuario y nota.
 
+db.productos_practica.updateOne({ codigo: "P101" },{ $push: { $each: [{usuario: "ana", nota: 5} ] } })
+
 // 49. Busca productos con alguna valoración
 // de nota igual o superior a 4.
+
+db.productos.find({ "valoraciones.nota": { $gte : 4}})
+
 
 // 50. Busca productos que tengan una valoración realizada
 // por `ana` con nota superior o igual a 4.
 // Ambas condiciones deben cumplirse en la misma valoración.
 
+db.productos.find({valoraciones: {$elemMatch: { usuario: "luis", nota: { $gte: 4 } }}})
+
 // 51. Modifica la nota de una valoración concreta
 // dentro del array.
+
+
 
 // 52. Incrementa en una unidad las notas de todas
 // las valoraciones de un producto de prueba,
@@ -449,7 +488,7 @@ db.productos.find({ categoria: "informatica" }).sort({ precio: 1 }).explain("exe
 // - edad: número entre 0 y 120.
 // - rol: únicamente `alumno` o `profesor`.
 
-db.createCollection("usuarios2", {
+db.createCollection("usuarios3", {
     validator: {
         $jsonSchema: {
             bsonType: "object",
@@ -461,6 +500,7 @@ db.createCollection("usuarios2", {
                 },
                 email: {
                     bsonType: "string",
+                    pattern: "^.+@.+$",
                     description: "Debe ser un String y es obligatorio"
                 },
                 edad: {
@@ -482,14 +522,53 @@ db.createCollection("usuarios2", {
 
 // 69. Comprueba las reglas de validación:
 // - Intenta insertar un usuario sin email.
+
+db.usuarios3.insertOne({
+  nombre: "Laura",
+  edad: 30
+})
+
+//Document failed validation
+
 // - Intenta insertar un usuario con edad fuera del intervalo.
+
+// ERROR: edad fuera del intervalo permitido
+db.usuarios3.insertOne({
+  nombre: "Pedro",
+  email: "pedro@instituto.es",
+  edad: -5
+})
+
+//Document failed validation
+
+
 // - Intenta insertar un usuario con un rol no permitido.
+
+db.usuarios3.insertOne({
+  nombre: "Pedro",
+  email: "pedro@instituto.es",
+  edad: 30,
+  rol: "Conserje"
+})
+//Document failed validation
+
 // - Inserta un usuario válido.
+
+db.usuarios3.insertOne({
+  nombre: "Pedro",
+  email: "pedro@instituto.es",
+  edad: 30,
+  rol: "profesor"
+})
+
+
+//{
+//  acknowledged: true,
+//  insertedId: ObjectId('6b11664610742ad8db58c953')
+//}
+
+
 // - Comprueba qué operaciones funcionan y cuáles fallan.
-
-
-
-
 
 
 
@@ -497,6 +576,37 @@ db.createCollection("usuarios2", {
 // 70. Modifica la validación mediante collMod para añadir
 // el campo obligatorio `activo` de tipo booleano.
 // Comprueba que la nueva restricción funciona.
+
+
+db.runCommand({
+  collMod: "usuarios3",
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["nombre", "email", "activo"],
+      properties: {
+        nombre: { bsonType: "string" },
+        email: {
+          bsonType: "string",
+          pattern: "^.+@.+$"
+        },
+        edad: {
+          bsonType: "number",
+          minimum: 0,
+          maximum: 120
+        },
+        departamento: {
+          enum: ["profesor", "alumno"]
+        },
+        activo: {
+            enum: ["true", "false"]
+        }
+      }
+    }
+  },
+  validationAction: "error"
+})
+
 
 // ============================================================
 // FIN DE LA PRÁCTICA - 70 EJERCICIOS
