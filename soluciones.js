@@ -224,6 +224,8 @@ db.productos.insertMany([
 
 // 37. Elimina un producto concreto utilizando su código.
 
+
+
 // 38. Elimina todos los productos de prueba cuyo stock sea cero.
 
 // 39. Crea una colección temporal, inserta varios documentos
@@ -272,10 +274,49 @@ db.productos.insertMany([
 // 53. Calcula el número de productos, el precio medio
 // y el stock total de cada categoría.
 
+db.productos.aggregate([
+  {
+    $group: {
+      _id: "$categoria",
+      numProductos: { $sum: 1 },
+      precioMedio: { $avg: "$precio" },
+      stockTotal: { $sum: "$stock" }
+    }
+  }
+])
+
 // 54. Obtén el precio máximo y mínimo de cada categoría.
+
+db.productos.aggregate([
+  {
+    $group: {
+      _id: "$categoria",
+      precioMaximo: { $max: "$precio"},
+      precioMinimo: { $min: "$precio"}
+      }
+  }
+])
+
 
 // 55. Calcula el margen de beneficio de cada producto
 // (precio - coste).
+
+
+db.productos.aggregate([
+  {
+    $project: {
+      _id: 0,
+      nombre: 1,
+      precio: 1,
+      coste: 1,
+      margenBeneficio: { $subtract: ["$precio", "$coste"] }
+    }
+  }
+])
+
+
+
+
 
 // 56. Calcula el valor total del inventario por categoría
 // (precio × stock).
@@ -300,14 +341,69 @@ db.productos.insertMany([
 // 61. Muestra cada pedido junto con los datos
 // del cliente que lo realizó.
 
-// 62. Obtén todos los pedidos de Ana,
+db.pedidos.aggregate([
+    { $lookup: {
+        from: "clientes",
+        localField: "clienteId",
+        foreignField: "_id",
+        as: "cliente"
+  }},
+  { $unwind: "$cliente" },        
+])
+
+
+
+
+
+// 62. Obtén todos los pedidos de Luis,
 // mostrando también la información del cliente.
+
+// La coma del $match se puede poner o no
+
+db.pedidos.aggregate([
+    { $lookup: {
+        from: "clientes",
+        localField: "clienteId",
+        foreignField: "_id",
+        as: "cliente"
+  }},
+  { $unwind: "$cliente" },        
+  { $match: { "cliente.nombre":"Luis"}}
+])
+
+
 
 // 63. Muestra cada línea de pedido junto con:
 // - El nombre del producto.
 // - Su precio.
 // - La cantidad solicitada.
 // - El importe total de esa línea (precio × cantidad).
+
+
+db.pedidos.aggregate([
+  { $unwind: "$lineas" },
+  {
+    $lookup: {
+      from: "productos",
+      localField: "lineas.productoId",
+      foreignField: "_id",
+      as: "producto"
+    }
+  },
+  { $unwind: "$producto" },
+  {
+    $project: {
+      _id: 0,
+      pedidoId: "$_id",
+      producto: "$producto.nombre",
+      precio: "$producto.precio",
+      cantidad: "$lineas.cantidad",
+      importeLinea: { $multiply: ["$producto.precio", "$lineas.cantidad"] }
+    }
+  }
+])
+
+
 
 // 64. Obtén los cinco clientes que más dinero han gastado
 // en pedidos no cancelados, mostrando su nombre
@@ -320,15 +416,29 @@ db.productos.insertMany([
 // Ejecuta una búsqueda por categoría y examina
 // su plan de ejecución con explain("executionStats").
 
+db.productos.getIndexes()
+
+db.productos.find({ categoria: "informatica" }).explain("executionStats")
+
+
 // 66. Crea un índice compuesto sobre `categoria` y `precio`.
 // Ejecuta una consulta que filtre por categoría
 // y ordene por precio.
 // Compara el plan de ejecución antes y después
 // de crear el índice.
 
+
+db.productos.find({ categoria: "informatica" }).sort({ precio: 1 }).explain("executionStats")
+db.productos.createIndex({ categoria: 1, precio: 1 })
+db.productos.find({ categoria: "informatica" }).sort({ precio: 1 }).explain("executionStats")
+
+
 // 67. Crea un índice único sobre `codigo` e intenta
 // insertar un producto con un código duplicado.
 // Explica qué ocurre.
+
+
+
 
 // BLOQUE 10. VALIDACIÓN DE DOCUMENTOS
 // ============================================================
@@ -339,12 +449,50 @@ db.productos.insertMany([
 // - edad: número entre 0 y 120.
 // - rol: únicamente `alumno` o `profesor`.
 
+db.createCollection("usuarios2", {
+    validator: {
+        $jsonSchema: {
+            bsonType: "object",
+            required: ["nombre", "email"],
+            properties: {
+                nombre: {
+                    bsonType: "string",
+                    description: "Debe ser un String y es obligatorio"
+                },
+                email: {
+                    bsonType: "string",
+                    description: "Debe ser un String y es obligatorio"
+                },
+                edad: {
+                    bsonType: "int",
+                    minimum: 0,
+                    maximum: 120,
+                    description: "Debe ser un numero entre 0 y 120"
+
+                },
+                rol: {
+                    enum: ["alumno" , "profesor"],
+                    description: "solo puede ser o alumno o profesor"
+                }
+            }
+        }
+    }
+})
+
+
 // 69. Comprueba las reglas de validación:
 // - Intenta insertar un usuario sin email.
 // - Intenta insertar un usuario con edad fuera del intervalo.
 // - Intenta insertar un usuario con un rol no permitido.
 // - Inserta un usuario válido.
 // - Comprueba qué operaciones funcionan y cuáles fallan.
+
+
+
+
+
+
+
 
 // 70. Modifica la validación mediante collMod para añadir
 // el campo obligatorio `activo` de tipo booleano.
